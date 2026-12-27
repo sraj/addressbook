@@ -2,6 +2,7 @@ package domain
 
 import "context"
 
+// Repository is the persistence port for notes.
 type Repository interface {
 	Create(ctx context.Context, note *Note) error
 	FindByID(ctx context.Context, id, userID uint) (*Note, error)

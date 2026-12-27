@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -103,7 +104,7 @@ func toDomainUser(m *userModel) *authDomain.User {
 	}
 }
 
-func (r *sqliteRepo) Exists(ctx context.Context, email string) (bool, error) {
+func (r *sqliteRepo) ExistsByEmail(ctx context.Context, email string) (bool, error) {
 	return r.db.Select("1").From("users").Where(xdb.Cond.Eq("email", email)).Exists(ctx)
 }
 
@@ -112,8 +113,12 @@ func (r *sqliteRepo) UpdateName(ctx context.Context, userID uint, name string) e
 	return err
 }
 
-func (r *sqliteRepo) UpdatePreferences(ctx context.Context, userID uint, preferences string) error {
-	_, err := r.db.Update("users").Set("preferences", preferences).Where(xdb.Cond.Eq("id", userID)).Exec(ctx)
+func (r *sqliteRepo) UpdatePreferences(ctx context.Context, userID uint, preferences *authDomain.Preferences) error {
+	data, err := json.Marshal(preferences)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Update("users").Set("preferences", string(data)).Where(xdb.Cond.Eq("id", userID)).Exec(ctx)
 	return err
 }
 

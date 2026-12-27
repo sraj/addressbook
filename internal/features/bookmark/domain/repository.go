@@ -2,6 +2,7 @@ package domain
 
 import "context"
 
+// Repository is the persistence port for bookmarks.
 type Repository interface {
 	Create(ctx context.Context, bookmark *Bookmark) error
 	FindByID(ctx context.Context, id, userID uint) (*Bookmark, error)

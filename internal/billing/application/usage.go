@@ -22,12 +22,12 @@ func (s *Service) CheckQuota(ctx context.Context, userID uint, resource string) 
 		return nil
 	}
 
-	account, err := s.repo.GetAccountByUser(ctx, userID)
+	account, err := s.repo.FindAccountByUser(ctx, userID)
 	if err != nil {
 		return err
 	}
 
-	plan, err := s.repo.GetPlan(ctx, account.PlanID)
+	plan, err := s.repo.FindPlanByID(ctx, account.PlanID)
 	if err != nil {
 		return err
 	}
@@ -51,20 +51,20 @@ func (s *Service) CheckQuota(ctx context.Context, userID uint, resource string) 
 
 // IncrementUsage increases the resource usage counter for the user's account.
 func (s *Service) IncrementUsage(ctx context.Context, userID uint, resource string) error {
-	account, err := s.repo.GetAccountByUser(ctx, userID)
+	account, err := s.repo.FindAccountByUser(ctx, userID)
 	if err != nil {
 		return err
 	}
-	return s.repo.IncrementUsage(ctx, account.ID, resource)
+	return s.repo.IncrementUsage(ctx, account.ID, domain.UsageResource(resource))
 }
 
 // DecrementUsage decreases the resource usage counter (e.g. on delete).
 func (s *Service) DecrementUsage(ctx context.Context, userID uint, resource string) error {
-	account, err := s.repo.GetAccountByUser(ctx, userID)
+	account, err := s.repo.FindAccountByUser(ctx, userID)
 	if err != nil {
 		return err
 	}
-	return s.repo.DecrementUsage(ctx, account.ID, resource)
+	return s.repo.DecrementUsage(ctx, account.ID, domain.UsageResource(resource))
 }
 
 // RemainingQuota returns the number of resources the user can still create
@@ -75,12 +75,12 @@ func (s *Service) RemainingQuota(ctx context.Context, userID uint, resource stri
 		return -1, nil
 	}
 
-	account, err := s.repo.GetAccountByUser(ctx, userID)
+	account, err := s.repo.FindAccountByUser(ctx, userID)
 	if err != nil {
 		return 0, err
 	}
 
-	plan, err := s.repo.GetPlan(ctx, account.PlanID)
+	plan, err := s.repo.FindPlanByID(ctx, account.PlanID)
 	if err != nil {
 		return 0, err
 	}
@@ -104,12 +104,12 @@ func (s *Service) RemainingQuota(ctx context.Context, userID uint, resource stri
 
 // GetUsage returns the user's current resource usage and their plan details.
 func (s *Service) GetUsage(ctx context.Context, userID uint) (map[string]int, *domain.Plan, error) {
-	account, err := s.repo.GetAccountByUser(ctx, userID)
+	account, err := s.repo.FindAccountByUser(ctx, userID)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	plan, err := s.repo.GetPlan(ctx, account.PlanID)
+	plan, err := s.repo.FindPlanByID(ctx, account.PlanID)
 	if err != nil {
 		return nil, nil, err
 	}

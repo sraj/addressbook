@@ -117,14 +117,24 @@ func (s *Service) SetCollection(ctx context.Context, id, userID, collectionID ui
 	return s.repo.SetCollection(ctx, id, userID, collectionID)
 }
 
-func (s *Service) ListAllByUser(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error) {
-	return s.repo.ListAllByUser(ctx, userID, collectionID)
+func (s *Service) ListAllByUser(ctx context.Context, userID uint) ([]domain.Contact, error) {
+	return s.repo.ListAllByUser(ctx, userID)
+}
+
+func (s *Service) ListAllByCollection(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error) {
+	return s.repo.ListAllByCollection(ctx, userID, collectionID)
 }
 
 // Export renders all matching contacts in the requested format ("csv"|"xlsx").
 // Returns the file bytes and an HTTP content type.
 func (s *Service) Export(ctx context.Context, userID, collectionID uint, format string) ([]byte, string, error) {
-	contacts, err := s.repo.ListAllByUser(ctx, userID, collectionID)
+	var contacts []domain.Contact
+	var err error
+	if collectionID == 0 {
+		contacts, err = s.repo.ListAllByUser(ctx, userID)
+	} else {
+		contacts, err = s.repo.ListAllByCollection(ctx, userID, collectionID)
+	}
 	if err != nil {
 		return nil, "", err
 	}

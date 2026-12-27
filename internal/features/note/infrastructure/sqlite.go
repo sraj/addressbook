@@ -47,13 +47,19 @@ func (r *sqliteRepo) FindByID(ctx context.Context, id, userID uint) (*domain.Not
 }
 
 func (r *sqliteRepo) Update(ctx context.Context, note *domain.Note) error {
-	_, err := r.db.Update("notes").
+	affected, err := r.db.Update("notes").
 		Set("title", note.Title).
 		Set("content", note.Content).
 		Set("updated_at", time.Now().Format("2006-01-02 15:04:05")).
-		Where(xdb.Cond.Eq("id", note.ID)).
+		Where(xdb.Cond.And(xdb.Cond.Eq("id", note.ID), xdb.Cond.Eq("user_id", note.UserID))).
 		Exec(ctx)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return domain.ErrNoteNotFound
+	}
+	return nil
 }
 
 func (r *sqliteRepo) Delete(ctx context.Context, id, userID uint) error {

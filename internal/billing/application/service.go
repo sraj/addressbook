@@ -24,7 +24,7 @@ func NewService(repo domain.Repository, stripeSecretKey string) *Service {
 // InitAccount creates a free-tier account for a newly registered user.
 // Creates the account row, member record, and an active subscription.
 func (s *Service) InitAccount(ctx context.Context, userID uint, accountName, email string) error {
-	plan, err := s.repo.GetPlanByName(ctx, "free")
+	plan, err := s.repo.FindPlanByName(ctx, "free")
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func (s *Service) InitAccount(ctx context.Context, userID uint, accountName, ema
 // EnsureAccount creates a free-tier account for the user if they don't already
 // have one. Used by the admin panel when activating a user.
 func (s *Service) EnsureAccount(ctx context.Context, userID uint, email string) error {
-	_, err := s.repo.GetAccountByUser(ctx, userID)
+	_, err := s.repo.FindAccountByUser(ctx, userID)
 	if err == nil {
 		return nil // already has an account
 	}
@@ -74,27 +74,27 @@ func (s *Service) EnsureAccount(ctx context.Context, userID uint, email string) 
 
 // GetAccount returns the account associated with a user.
 func (s *Service) GetAccount(ctx context.Context, userID uint) (*domain.Account, error) {
-	return s.repo.GetAccountByUser(ctx, userID)
+	return s.repo.FindAccountByUser(ctx, userID)
 }
 
 // GetAccountByCustomerID finds an account by its Stripe customer ID.
 func (s *Service) GetAccountByCustomerID(ctx context.Context, customerID string) (*domain.Account, error) {
-	return s.repo.GetAccountByCustomerID(ctx, customerID)
+	return s.repo.FindAccountByCustomerID(ctx, customerID)
 }
 
 // GetAccountByID finds an account by its internal ID.
 func (s *Service) GetAccountByID(ctx context.Context, accountID uint) (*domain.Account, error) {
-	return s.repo.GetAccount(ctx, accountID)
+	return s.repo.FindAccountByID(ctx, accountID)
 }
 
 // GetSubscription returns the active subscription for an account.
 func (s *Service) GetSubscription(ctx context.Context, accountID uint) (*domain.Subscription, error) {
-	return s.repo.GetSubscription(ctx, accountID)
+	return s.repo.FindSubscriptionByAccountID(ctx, accountID)
 }
 
 // GetSubscriptionByStripeID looks up a subscription by its Stripe subscription ID.
 func (s *Service) GetSubscriptionByStripeID(ctx context.Context, stripeID string) (*domain.Subscription, error) {
-	return s.repo.GetSubscriptionByStripeID(ctx, stripeID)
+	return s.repo.FindSubscriptionByStripeID(ctx, stripeID)
 }
 
 // SetStripeCustomerID saves the Stripe customer ID on the account.

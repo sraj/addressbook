@@ -59,15 +59,21 @@ func (r *sqliteRepo) Update(ctx context.Context, contact *domain.Contact) error 
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Update("contacts").
+	affected, err := r.db.Update("contacts").
 		Set("name", m.Name).
 		Set("emails", m.Emails).
 		Set("phones", m.Phones).
 		Set("addresses", m.Addresses).
 		Set("notes", m.Notes).
-		Where(xdb.Cond.Eq("id", contact.ID)).
+		Where(xdb.Cond.And(xdb.Cond.Eq("id", contact.ID), xdb.Cond.Eq("user_id", contact.UserID))).
 		Exec(ctx)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return domain.ErrContactNotFound
+	}
+	return nil
 }
 
 func (r *sqliteRepo) Delete(ctx context.Context, id, userID uint) error {
@@ -127,12 +133,15 @@ func (r *sqliteRepo) list(ctx context.Context, userID, collectionID uint, page, 
 	return contacts, int64(result.Total), nil
 }
 
-func (r *sqliteRepo) ListAllByUser(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error) {
-	where := xdb.Cond.Eq("user_id", userID)
-	if collectionID > 0 {
-		where = xdb.Cond.And(where, xdb.Cond.Eq("collection_id", collectionID))
-	}
+func (r *sqliteRepo) ListAllByUser(ctx context.Context, userID uint) ([]domain.Contact, error) {
+	return r.listAll(ctx, xdb.Cond.Eq("user_id", userID))
+}
 
+func (r *sqliteRepo) ListAllByCollection(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error) {
+	return r.listAll(ctx, xdb.Cond.And(xdb.Cond.Eq("user_id", userID), xdb.Cond.Eq("collection_id", collectionID)))
+}
+
+func (r *sqliteRepo) listAll(ctx context.Context, where xdb.Predicate) ([]domain.Contact, error) {
 	var rows []contactModel
 	err := r.db.Select("id", "user_id", "collection_id", "name", "emails", "phones", "addresses", "notes").
 		From("contacts").

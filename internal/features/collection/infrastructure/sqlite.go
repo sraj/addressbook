@@ -78,11 +78,17 @@ func (r *sqliteRepo) ListByUser(ctx context.Context, userID uint) ([]domain.Coll
 }
 
 func (r *sqliteRepo) Update(ctx context.Context, c *domain.Collection) error {
-	_, err := r.db.Update("collections").
+	affected, err := r.db.Update("collections").
 		Set("name", c.Name).
-		Where(xdb.Cond.Eq("id", c.ID)).
+		Where(xdb.Cond.And(xdb.Cond.Eq("id", c.ID), xdb.Cond.Eq("user_id", c.UserID))).
 		Exec(ctx)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return domain.ErrCollectionNotFound
+	}
+	return nil
 }
 
 func (r *sqliteRepo) Delete(ctx context.Context, id, userID uint) error {

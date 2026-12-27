@@ -11,7 +11,7 @@ import (
 
 // ListPlans returns all available plans.
 func (s *Service) ListPlans(ctx context.Context) ([]domain.Plan, error) {
-	return s.repo.GetPlans(ctx)
+	return s.repo.ListPlans(ctx)
 }
 
 // UpdatePlanPriceID sets the Stripe price ID for a plan.
@@ -27,7 +27,7 @@ func (s *Service) SyncPricesFromStripe(ctx context.Context) error {
 	}
 
 	stripe.Key = s.stripeSecretKey
-	plans, err := s.repo.GetPlans(ctx)
+	plans, err := s.repo.ListPlans(ctx)
 	if err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func (s *Service) SyncPricesFromStripe(ctx context.Context) error {
 		if err := s.repo.SetPlanPriceID(ctx, plan.ID, plan.StripePriceID); err != nil {
 			return err
 		}
-		if err := s.repo.UpdatePlanPrice(ctx, plan.ID, p.UnitAmount); err != nil {
+		if err := s.repo.UpdatePlanPrice(ctx, plan.ID, int(p.UnitAmount)); err != nil {
 			return err
 		}
 	}
@@ -52,7 +52,7 @@ func (s *Service) SyncPricesFromStripe(ctx context.Context) error {
 
 // GetProPriceID returns the Stripe price ID for the Pro plan.
 func (s *Service) GetProPriceID(ctx context.Context) (string, error) {
-	plan, err := s.repo.GetPlanByName(ctx, "pro")
+	plan, err := s.repo.FindPlanByName(ctx, "pro")
 	if err != nil {
 		return "", err
 	}
@@ -61,15 +61,15 @@ func (s *Service) GetProPriceID(ctx context.Context) (string, error) {
 
 // GetPlanByName looks up a plan by name (e.g. "free", "pro").
 func (s *Service) GetPlanByName(ctx context.Context, name string) (*domain.Plan, error) {
-	return s.repo.GetPlanByName(ctx, name)
+	return s.repo.FindPlanByName(ctx, name)
 }
 
 // GetPlan returns a plan by its internal ID.
 func (s *Service) GetPlan(ctx context.Context, planID uint) (*domain.Plan, error) {
-	return s.repo.GetPlan(ctx, planID)
+	return s.repo.FindPlanByID(ctx, planID)
 }
 
 // GetPlans lists all plans in ascending price order.
 func (s *Service) GetPlans(ctx context.Context) ([]domain.Plan, error) {
-	return s.repo.GetPlans(ctx)
+	return s.repo.ListPlans(ctx)
 }

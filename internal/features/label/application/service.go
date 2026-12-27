@@ -15,7 +15,8 @@ import (
 
 // ContactsReader is satisfied by *contact/application.Service.
 type ContactsReader interface {
-	ListAllByUser(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error)
+	ListAllByUser(ctx context.Context, userID uint) ([]domain.Contact, error)
+	ListAllByCollection(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error)
 }
 
 // CheckoutCreator is satisfied by *billing/infrastructure.StripeService when
@@ -70,7 +71,7 @@ func (s *Service) GenerateSheet(ctx context.Context, userID, collectionID uint, 
 		return "", err
 	}
 
-	contacts, err := s.contacts.ListAllByUser(ctx, userID, collectionID)
+	contacts, err := s.listContacts(ctx, userID, collectionID)
 	if err != nil {
 		return "", err
 	}
@@ -95,6 +96,13 @@ func (s *Service) GenerateSheet(ctx context.Context, userID, collectionID uint, 
 	return renderSheet(labels, f), nil
 }
 
+func (s *Service) listContacts(ctx context.Context, userID, collectionID uint) ([]domain.Contact, error) {
+	if collectionID == 0 {
+		return s.contacts.ListAllByUser(ctx, userID)
+	}
+	return s.contacts.ListAllByCollection(ctx, userID, collectionID)
+}
+
 // CreateOrder creates a Stripe checkout for printed labels and records the
 // order. It returns the order and the Stripe checkout URL.
 func (s *Service) CreateOrder(ctx context.Context, userID, collectionID uint, userEmail, format string) (*labelDomain.LabelOrder, string, error) {
@@ -107,7 +115,7 @@ func (s *Service) CreateOrder(ctx context.Context, userID, collectionID uint, us
 		return nil, "", err
 	}
 
-	contacts, err := s.contacts.ListAllByUser(ctx, userID, collectionID)
+	contacts, err := s.listContacts(ctx, userID, collectionID)
 	if err != nil {
 		return nil, "", err
 	}

@@ -51,16 +51,22 @@ func (r *sqliteRepo) FindByID(ctx context.Context, id, userID uint) (*domain.Boo
 }
 
 func (r *sqliteRepo) Update(ctx context.Context, bookmark *domain.Bookmark) error {
-	_, err := r.db.Update("bookmarks").
+	affected, err := r.db.Update("bookmarks").
 		Set("url", bookmark.URL).
 		Set("title", bookmark.Title).
 		Set("description", bookmark.Description).
 		Set("favicon_url", bookmark.FaviconURL).
 		Set("category", bookmark.Category).
 		Set("updated_at", time.Now().Format("2006-01-02 15:04:05")).
-		Where(xdb.Cond.Eq("id", bookmark.ID)).
+		Where(xdb.Cond.And(xdb.Cond.Eq("id", bookmark.ID), xdb.Cond.Eq("user_id", bookmark.UserID))).
 		Exec(ctx)
-	return err
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return domain.ErrBookmarkNotFound
+	}
+	return nil
 }
 
 func (r *sqliteRepo) Delete(ctx context.Context, id, userID uint) error {

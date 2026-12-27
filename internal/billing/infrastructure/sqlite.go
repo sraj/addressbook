@@ -13,7 +13,11 @@ import (
 	"github.com/stripe/stripe-go/v79/price"
 )
 
-var validResources = map[string]bool{"contacts": true, "notes": true, "bookmarks": true}
+var validResources = map[domain.UsageResource]bool{
+	domain.ResourceContacts:  true,
+	domain.ResourceNotes:     true,
+	domain.ResourceBookmarks: true,
+}
 
 func Seed(ctx context.Context, db *xdb.DB, stripeSecretKey string) error {
 	r := &sqliteRepo{db: db}
@@ -176,7 +180,7 @@ func (r *sqliteRepo) SeedPlans(ctx context.Context) error {
 	return nil
 }
 
-func (r *sqliteRepo) GetPlan(ctx context.Context, planID uint) (*domain.Plan, error) {
+func (r *sqliteRepo) FindPlanByID(ctx context.Context, planID uint) (*domain.Plan, error) {
 	var m planModel
 	err := r.db.Select("id", "name", "limits", "price_monthly", "stripe_price_id").
 		From("plans").Where(xdb.Cond.Eq("id", planID)).One(ctx, &m)
@@ -189,7 +193,7 @@ func (r *sqliteRepo) GetPlan(ctx context.Context, planID uint) (*domain.Plan, er
 	return toPlan(&m), nil
 }
 
-func (r *sqliteRepo) GetPlanByName(ctx context.Context, name string) (*domain.Plan, error) {
+func (r *sqliteRepo) FindPlanByName(ctx context.Context, name string) (*domain.Plan, error) {
 	var m planModel
 	err := r.db.Select("id", "name", "limits", "price_monthly", "stripe_price_id").
 		From("plans").Where(xdb.Cond.Eq("name", name)).One(ctx, &m)
@@ -202,7 +206,7 @@ func (r *sqliteRepo) GetPlanByName(ctx context.Context, name string) (*domain.Pl
 	return toPlan(&m), nil
 }
 
-func (r *sqliteRepo) GetPlans(ctx context.Context) ([]domain.Plan, error) {
+func (r *sqliteRepo) ListPlans(ctx context.Context) ([]domain.Plan, error) {
 	var rows []planModel
 	err := r.db.Select("id", "name", "limits", "price_monthly", "stripe_price_id").
 		From("plans").OrderBy("price_monthly", xdb.ASC).All(ctx, &rows)
@@ -231,7 +235,7 @@ func (r *sqliteRepo) GetUserRole(ctx context.Context, userID uint) (string, erro
 	return role, nil
 }
 
-func (r *sqliteRepo) GetAccountByUser(ctx context.Context, userID uint) (*domain.Account, error) {
+func (r *sqliteRepo) FindAccountByUser(ctx context.Context, userID uint) (*domain.Account, error) {
 	var a accountModel
 	err := r.db.Select("a.id", "a.name", "a.plan_id", "a.usage", "a.stripe_customer_id").
 		From("accounts a").
@@ -247,7 +251,7 @@ func (r *sqliteRepo) GetAccountByUser(ctx context.Context, userID uint) (*domain
 	return toAccount(&a), nil
 }
 
-func (r *sqliteRepo) GetAccountByCustomerID(ctx context.Context, customerID string) (*domain.Account, error) {
+func (r *sqliteRepo) FindAccountByCustomerID(ctx context.Context, customerID string) (*domain.Account, error) {
 	var a accountModel
 	err := r.db.Select("id", "name", "plan_id", "usage", "stripe_customer_id").
 		From("accounts").Where(xdb.Cond.Eq("stripe_customer_id", customerID)).One(ctx, &a)
@@ -260,7 +264,7 @@ func (r *sqliteRepo) GetAccountByCustomerID(ctx context.Context, customerID stri
 	return toAccount(&a), nil
 }
 
-func (r *sqliteRepo) GetAccount(ctx context.Context, accountID uint) (*domain.Account, error) {
+func (r *sqliteRepo) FindAccountByID(ctx context.Context, accountID uint) (*domain.Account, error) {
 	var a accountModel
 	err := r.db.Select("id", "name", "plan_id", "usage", "stripe_customer_id").
 		From("accounts").Where(xdb.Cond.Eq("id", accountID)).One(ctx, &a)
@@ -283,7 +287,7 @@ func (r *sqliteRepo) SetPlanPriceID(ctx context.Context, planID uint, priceID st
 	return err
 }
 
-func (r *sqliteRepo) UpdatePlanPrice(ctx context.Context, planID uint, priceMonthly int64) error {
+func (r *sqliteRepo) UpdatePlanPrice(ctx context.Context, planID uint, priceMonthly int) error {
 	_, err := r.db.Update("plans").Set("price_monthly", priceMonthly).Where(xdb.Cond.Eq("id", planID)).Exec(ctx)
 	return err
 }
@@ -306,7 +310,7 @@ func (r *sqliteRepo) CreateSubscription(ctx context.Context, sub *domain.Subscri
 		Values(sub.AccountID, sub.PlanID, sub.StripeSubscriptionID, sub.Status).Returning("id").One(ctx, &sub.ID)
 }
 
-func (r *sqliteRepo) GetSubscriptionByStripeID(ctx context.Context, stripeID string) (*domain.Subscription, error) {
+func (r *sqliteRepo) FindSubscriptionByStripeID(ctx context.Context, stripeID string) (*domain.Subscription, error) {
 	var s subscriptionModel
 	err := r.db.Select("id", "account_id", "plan_id", "stripe_subscription_id", "status", "current_period_start", "current_period_end", "canceled_at").
 		From("subscriptions").Where(xdb.Cond.Eq("stripe_subscription_id", stripeID)).OrderBy("created_at", xdb.DESC).One(ctx, &s)
@@ -319,7 +323,7 @@ func (r *sqliteRepo) GetSubscriptionByStripeID(ctx context.Context, stripeID str
 	return toSubscription(&s), nil
 }
 
-func (r *sqliteRepo) GetSubscription(ctx context.Context, accountID uint) (*domain.Subscription, error) {
+func (r *sqliteRepo) FindSubscriptionByAccountID(ctx context.Context, accountID uint) (*domain.Subscription, error) {
 	var s subscriptionModel
 	err := r.db.Select("id", "account_id", "plan_id", "stripe_subscription_id", "status", "current_period_start", "current_period_end", "canceled_at").
 		From("subscriptions").Where(xdb.Cond.Eq("account_id", accountID)).One(ctx, &s)
@@ -345,30 +349,30 @@ func (r *sqliteRepo) GetUsage(ctx context.Context, accountID uint) (map[string]i
 	return m, nil
 }
 
-func (r *sqliteRepo) IncrementUsage(ctx context.Context, accountID uint, resource string) error {
+func (r *sqliteRepo) IncrementUsage(ctx context.Context, accountID uint, resource domain.UsageResource) error {
 	if !validResources[resource] {
-		return errors.New("invalid resource: " + resource)
+		return errors.New("invalid resource: " + string(resource))
 	}
 	m, err := r.GetUsage(ctx, accountID)
 	if err != nil {
 		return err
 	}
-	m[resource]++
+	m[string(resource)]++
 	b, _ := json.Marshal(m)
 	_, err = r.db.Update("accounts").Set("usage", string(b)).Where(xdb.Cond.Eq("id", accountID)).Exec(ctx)
 	return err
 }
 
-func (r *sqliteRepo) DecrementUsage(ctx context.Context, accountID uint, resource string) error {
+func (r *sqliteRepo) DecrementUsage(ctx context.Context, accountID uint, resource domain.UsageResource) error {
 	if !validResources[resource] {
-		return errors.New("invalid resource: " + resource)
+		return errors.New("invalid resource: " + string(resource))
 	}
 	m, err := r.GetUsage(ctx, accountID)
 	if err != nil {
 		return err
 	}
-	if m[resource] > 0 {
-		m[resource]--
+	if m[string(resource)] > 0 {
+		m[string(resource)]--
 	}
 	b, _ := json.Marshal(m)
 	_, err = r.db.Update("accounts").Set("usage", string(b)).Where(xdb.Cond.Eq("id", accountID)).Exec(ctx)

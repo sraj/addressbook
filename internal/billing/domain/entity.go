@@ -2,6 +2,15 @@ package domain
 
 import "encoding/json"
 
+// UsageResource identifies a quota-tracked resource.
+type UsageResource string
+
+const (
+	ResourceContacts  UsageResource = "contacts"
+	ResourceNotes     UsageResource = "notes"
+	ResourceBookmarks UsageResource = "bookmarks"
+)
+
 type Plan struct {
 	ID            uint   `json:"id"`
 	Name          string `json:"name"`

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -23,7 +22,7 @@ func NewService(users domain.Repository, jwtSecret string) *Service {
 }
 
 func (s *Service) Register(ctx context.Context, email, password string) (*domain.User, error) {
-	exists, err := s.users.Exists(ctx, email)
+	exists, err := s.users.ExistsByEmail(ctx, email)
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +112,7 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uint, name string, p
 		return nil, err
 	}
 	if prefs != nil {
-		data, _ := json.Marshal(prefs)
-		if err := s.users.UpdatePreferences(ctx, userID, string(data)); err != nil {
+		if err := s.users.UpdatePreferences(ctx, userID, prefs); err != nil {
 			return nil, err
 		}
 	}
